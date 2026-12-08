@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The project follows
 [semantic versioning](https://semver.org/): renaming a setting or flipping a default is a
 major version.
 
+## 0.8.0 — 2026-12-08
+
+- **A pass yields the machine to what it serves.** Every program a pass, a restore or a drill
+  starts (`pg_dump`, `zstd`, `age`, ...) runs at the new setting `NICENESS`, 19 by default; the
+  caller's own priority is never changed, so a pass inside a worker leaves the worker alone. `0`
+  runs them as the caller; outside 0..19 is `E001`. With nothing else to do a stage still runs
+  at full speed.
+- **`COMPRESS` defaults to `['zstd', '-3', '-T1', '-q']`** (was `-19 --long=27 -T0`). The deploy
+  pass of a two-core server compressed its dump on every core at level 19 and gave the web
+  workers no CPU for minutes: the site did not answer. On a 300 MB SQL dump `-3 -T1` took 0.7 s of
+  CPU for 127 MB, the old default 263 s for 115 MB. A setting that names its own `COMPRESS` keeps
+  it. `DECOMPRESS` is unchanged (`--long=31`), so backups taken with the old default restore as
+  before.
+
 ## 0.7.0 — 2026-11-21
 
 - **Weekly and monthly backups.** `RETENTION['KEEP_WEEKS']` and `RETENTION['KEEP_MONTHS']` keep,

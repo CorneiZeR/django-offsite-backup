@@ -5,6 +5,11 @@ broke halfway leaves a small, valid, truncated ``.age`` and an exit status of ze
 Every stage's status is read, and its stderr kept (the tail) for the error message.
 Secrets travel in ``env``, never in argv: argv is visible in ``ps`` and error text is
 posted to a chat.
+
+Every stage runs at the setting's ``NICENESS`` (19 by default): a pass shares the machine with
+what it backs up, and a dump compressed on every core at full priority starved a two-core
+server's web workers until it gave no answer for minutes. Only the stages are lowered, never
+the caller: a pass that runs inside a worker leaves the worker's own priority alone.
 """
 
 import contextlib
@@ -17,10 +22,33 @@ from typing import IO
 
 from offsite_backup.exceptions import PipelineError
 
-__all__ = ('Pipeline', 'feed', 'run_into')
+__all__ = ('Pipeline', 'feed', 'lower', 'run_into')
 
 #: how much of a failed stage's stderr an error carries
 _STDERR_TAIL = 2000
+
+
+def _niceness() -> int:
+    """The setting's ``NICENESS``; 0 (as the caller) where no setting can be read or it is not one."""
+    from offsite_backup import conf  # noqa: PLC0415 - the setting is read per pipeline, not at import
+
+    try:
+        value = conf.read()['NICENESS']
+    except Exception:  # noqa: BLE001 - a pipeline outside any configuration runs as the caller
+        return 0
+    return value if isinstance(value, int) and not isinstance(value, bool) and 0 < value <= 19 else 0  # noqa: PLR2004
+
+
+def lower(pid: int, niceness: int) -> None:
+    """Run ``pid`` at ``niceness``; a process already as low or lower, or gone, is left as it is.
+
+    Set from outside, right after the start: no ``preexec_fn`` (unsafe with threads), and no
+    ``nice`` binary the image would have to carry. A stage that starts its own threads (zstd
+    with ``-T``) does so after this, and they inherit it.
+    """
+    with contextlib.suppress(OSError):
+        if os.getpriority(os.PRIO_PROCESS, pid) < niceness:
+            os.setpriority(os.PRIO_PROCESS, pid, niceness)
 
 
 class Pipeline:
@@ -42,6 +70,7 @@ class Pipeline:
         self._errors: list[IO[bytes]] = []
         self.processes: list[subprocess.Popen[bytes]] = []
         environment = {**os.environ, **env} if env else None
+        niceness = _niceness()
         upstream: IO[bytes] | int | None = stdin
         try:
             for index, stage in enumerate(self.stages):
@@ -55,6 +84,8 @@ class Pipeline:
                     stderr=error,
                     env=environment,
                 )
+                if niceness:
+                    lower(process.pid, niceness)
                 if index > 0 and self.processes[-1].stdout is not None:
                     # the parent's copy closed, so the upstream sees SIGPIPE if this stage dies
                     self.processes[-1].stdout.close()

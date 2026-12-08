@@ -53,8 +53,11 @@ DEFAULTS: dict[str, Any] = {
     'DATABASES': None,
     'MEDIA': [],
     'CONFIG': None,
-    'COMPRESS': ['zstd', '-19', '--long=27', '-T0', '-q'],
+    # zstd's own level on one core: a pass shares the machine with what it serves
+    'COMPRESS': ['zstd', '-3', '-T1', '-q'],
     'DECOMPRESS': ['zstd', '-d', '-q', '--long=31'],
+    # every program a pass or a restore starts runs at this niceness (0: as the caller)
+    'NICENESS': 19,
     'RETENTION': {'KEEP_NIGHTS': 14, 'KEEP_WEEKS': 0, 'KEEP_MONTHS': 0},
     'CHECK': {'STALE_HOURS': 26},
     'NOTIFY': [],
@@ -309,6 +312,9 @@ def problems(conf: Settings | None = None) -> list[str]:
         except BackendError:
             continue  # E002's to report
         missing.extend(f'{name}[{option!r}]' for option in cls.REQUIRED if _empty(block.get(option)))
+    niceness = conf['NICENESS']
+    if not isinstance(niceness, int) or isinstance(niceness, bool) or not 0 <= niceness <= 19:  # noqa: PLR2004
+        missing.append(f'{label("NICENESS")} (an integer from 0 to 19, got {niceness!r})')
     keep = conf['RETENTION'].get('KEEP_NIGHTS')
     if not isinstance(keep, int) or isinstance(keep, bool) or keep < 1:
         missing.append(f'{label("RETENTION", "KEEP_NIGHTS")} (a positive integer, got {keep!r})')

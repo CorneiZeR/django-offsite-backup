@@ -360,7 +360,14 @@ forkserver, which carry no module state over. Use `OffsiteBackupTestRunner`, or 
 ### The deploy waits a long time for the backup
 
 The deploy pass includes media: add `--without-media`. If the database itself is the long
-part, a lighter `COMPRESS` (`['zstd', '-10', '-T0', '-q']`) trades size for time.
+part, check `COMPRESS`: a level above the default `-3` costs CPU fast (`-19` takes some 250
+times the CPU of `-3` for a file about a tenth smaller), and `-T0` takes every core.
+
+### The site slows down while a backup runs
+
+Every stage runs at `NICENESS` (19 by default), so what serves gets the CPU first. A setting
+that sets `NICENESS: 0`, or a heavy `COMPRESS` with `-T0`, gives a pass the machine — on a
+small server, for minutes. Keep the defaults, or lower the level.
 
 ## S3 behaviours this package is built around
 
