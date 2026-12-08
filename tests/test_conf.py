@@ -94,6 +94,26 @@ def test_weekly_and_monthly_counts_must_be_non_negative_integers(settings, tier,
     assert conf.problems() == [f"OFFSITE_BACKUP['RETENTION'][{tier!r}] (a non-negative integer, got {count!r})"]
 
 
+@pytest.mark.parametrize('niceness', [-1, 20, '19', None, True, 1.5])
+def test_niceness_must_be_an_integer_from_0_to_19(settings, niceness):
+    """NICENESS outside 0..19 is refused by name: a negative one would need privilege, 20 does not exist."""
+    settings.OFFSITE_BACKUP = {
+        'PREFIX': 'p',
+        'STORE': {'BACKEND': 'offsite_backup.stores.filesystem.DirectoryStore', 'ROOT': '/tmp/x'},
+        'ENCRYPTION': {'BACKEND': 'offsite_backup.encryption.age_cli.AgeCli', 'RECIPIENTS': ['age1x']},
+        'CONFIG': {'BACKEND': 'offsite_backup.config.paths.PathsSource'},
+        'NICENESS': niceness,
+    }
+    assert conf.problems() == [f"OFFSITE_BACKUP['NICENESS'] (an integer from 0 to 19, got {niceness!r})"]
+
+
+def test_compression_is_gentle_by_default(settings):
+    """zstd's own level on one core, no long window: a pass shares the machine with what it serves."""
+    settings.OFFSITE_BACKUP = {}
+    assert conf.read()['COMPRESS'] == ['zstd', '-3', '-T1', '-q']
+    assert conf.read()['NICENESS'] == 19
+
+
 def test_weekly_and_monthly_tiers_are_off_by_default(settings):
     """0 weeks and 0 months: whole nights only, as before the tiers; 0 is a valid count."""
     settings.OFFSITE_BACKUP = {'RETENTION': {'KEEP_NIGHTS': 7}}

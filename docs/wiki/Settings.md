@@ -139,8 +139,9 @@ other key replaces its default whole.
 | `DATABASES` | block | `None` | [Databases](Databases.md): PostgreSQL, MySQL/MariaDB or SQLite | `E001`, `E002`, `E009`/`W005` (deploy, SQLite) |
 | `MEDIA` | list of blocks (or one block) | `[]` | [Media](Media.md) | `E001`, `E002`, `E009`, `E012`, `W005` (deploy) |
 | `CONFIG` | block | `None` | [Configuration archive](Configuration-archive.md) | `E002`, `E009`, `W005` (deploy) |
-| `COMPRESS` | list of `str` (argv) | `['zstd', '-19', '--long=27', '-T0', '-q']` | the compression stage for databases and the configuration archive; empty turns compression off | `E003` (`zstd` on `PATH` when non-empty) |
+| `COMPRESS` | list of `str` (argv) | `['zstd', '-3', '-T1', '-q']` | the compression stage for databases and the configuration archive; empty turns compression off — [Encryption](Encryption.md#compress-then-encrypt) | `E003` (`zstd` on `PATH` when non-empty) |
 | `DECOMPRESS` | list of `str` (argv) | `['zstd', '-d', '-q', '--long=31']` | the stage a restore runs on anything that starts with zstd's magic bytes | — |
+| `NICENESS` | `int`, 0–19 | `19` | the niceness every program a pass, a restore or a drill starts runs at (`pg_dump`, `zstd`, `age`, ...); the caller's own is never changed; `0` runs them as the caller — [Encryption](Encryption.md#compress-then-encrypt) | `E001` |
 | `RETENTION` | dict | `{'KEEP_NIGHTS': 14}` | [Retention](Retention.md) | `E001`, `E007` |
 | `CHECK` | dict | `{'STALE_HOURS': 26}` | [Monitoring](Monitoring.md) | — |
 | `NOTIFY` | list of blocks | `[]` | [Notifications](Notifications.md) | `E002`, `W004` |

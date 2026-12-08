@@ -64,14 +64,20 @@ configuration archive go `source | zstd | age`; media volumes go `tar | age`, be
 images and video are compressed already.
 
 ```python
-'COMPRESS': ['zstd', '-19', '--long=27', '-T0', '-q'],   # the default
-'DECOMPRESS': ['zstd', '-d', '-q', '--long=31'],         # what a restore runs
+'COMPRESS': ['zstd', '-3', '-T1', '-q'],          # the default
+'DECOMPRESS': ['zstd', '-d', '-q', '--long=31'],  # what a restore runs
+'NICENESS': 19,                                   # what every stage runs at
 ```
 
-`-19 --long=27` is slow and small, which suits a batch job at night. A large database that
-does not finish in its window is better served by `-10` than by no compression; an empty
-`COMPRESS` turns the stage off. `DECOMPRESS` must accept the window `COMPRESS` used —
-`--long=31` accepts any. A restore decides whether to decompress from zstd's magic bytes,
+A pass shares the machine with what it backs up — the deploy's pass runs while the old release
+still serves, and the nightly one inside the worker. So the default is zstd's own level on one
+core, and every stage runs at niceness 19: whatever serves always gets the CPU first, and with
+nothing else to do a stage still runs at full speed. On a 300 MB SQL dump, `-3 -T1` took 0.7 s
+of CPU for 127 MB; the old default, `-19 --long=27 -T0`, took 263 s of CPU, on every core, for
+115 MB. On a two-core server that pass gave the web workers no CPU for minutes and the site no
+answer. Raise the level only where a machine has CPU to spare and the store charges by the byte;
+an empty `COMPRESS` turns the stage off. `DECOMPRESS` must accept the window `COMPRESS` used —
+`--long=31` accepts any, so backups taken with the old default restore unchanged. A restore decides whether to decompress from zstd's magic bytes,
 not from the name.
 
 Every stage runs under `pipefail` semantics: a stage that dies mid-stream fails the pass
